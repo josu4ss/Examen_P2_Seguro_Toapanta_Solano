@@ -1,0 +1,20 @@
+services:
+  stride-observer:
+    image: "${COMPOSE_PROJECT_NAME:-secureshop}-orders:local"
+    command: ["python", "-m", "uvicorn", "stride_trace_observer:app", "--app-dir", "/lab", "--host", "0.0.0.0", "--port", "8092", "--no-access-log"]
+    volumes:
+      - ./EXAMEN/scripts/stride_trace_observer.py:/lab/stride_trace_observer.py:ro
+    networks: [api]
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8092/health', timeout=2).close()"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+  orders:
+    environment:
+      USER_SERVICE_URL: http://stride-observer:8092
+      PRODUCT_SERVICE_URL: http://stride-observer:8092
+    depends_on:
+      stride-observer:
+        condition: service_healthy

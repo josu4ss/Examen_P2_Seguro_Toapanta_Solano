@@ -1,0 +1,176 @@
+name: secureshop
+
+x-postgres-health: &postgres-health
+  test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+  interval: 3s
+  timeout: 3s
+  retries: 20
+
+x-users-image: &users-image
+  image: "${COMPOSE_PROJECT_NAME:-secureshop}-users:local"
+  build: ./EXAMEN/ms-users-nestjs
+
+x-orders-image: &orders-image
+  image: "${COMPOSE_PROJECT_NAME:-secureshop}-orders:local"
+  build: ./EXAMEN/order-service-fast-api
+
+x-users-env: &users-env
+  DB_HOST: users-db
+  DB_PORT: "5432"
+  DB_DATABASE: user_db
+  DB_USERNAME: users_owner
+  DB_PASSWORD: ${USERS_DB_PASSWORD:?Falta USERS_DB_PASSWORD}
+  JWT_SECRET: ${JWT_SECRET:?Falta JWT_SECRET}
+
+x-orders-env: &orders-env
+  DB_HOST: orders-db
+  DB_PORT: "5432"
+  DB_NAME: order_db
+  USER_SERVICE_URL: http://users:3001
+  PRODUCT_SERVICE_URL: http://products:8000
+  INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:?Falta INTERNAL_SERVICE_TOKEN}
+
+services:
+  users-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: user_db
+      POSTGRES_USER: users_owner
+      POSTGRES_PASSWORD: ${USERS_DB_PASSWORD:?Falta USERS_DB_PASSWORD}
+    volumes:
+      - users-data:/var/lib/postgresql/data
+    networks: [users-db]
+    healthcheck: *postgres-health
+
+  products-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: product_db
+      POSTGRES_USER: products_owner
+      POSTGRES_PASSWORD: ${PRODUCTS_DB_PASSWORD:?Falta PRODUCTS_DB_PASSWORD}
+    volumes:
+      - products-data:/var/lib/postgresql/data
+    networks: [products-db]
+    healthcheck: *postgres-health
+
+  orders-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: order_db
+      POSTGRES_USER: orders_owner
+      POSTGRES_PASSWORD: ${ORDERS_DB_OWNER_PASSWORD:?Falta ORDERS_DB_OWNER_PASSWORD}
+    volumes:
+      - orders-data:/var/lib/postgresql/data
+    networks: [orders-db]
+    healthcheck: *postgres-health
+
+  users-init:
+    <<: *users-image
+    environment: *users-env
+    command: ["node", "node_modules/typeorm/cli.js", "-d", "dist/database/data-source.js", "migration:run"]
+    depends_on:
+      users-db:
+        condition: service_healthy
+    networks: [users-db]
+
+  orders-init:
+    <<: *orders-image
+    environment:
+      <<: *orders-env
+      DB_USER: orders_owner
+      DB_PASSWORD: ${ORDERS_DB_OWNER_PASSWORD:?Falta ORDERS_DB_OWNER_PASSWORD}
+      DB_RUNTIME_USER: orders_app
+      DB_RUNTIME_PASSWORD: ${ORDERS_DB_RUNTIME_PASSWORD:?Falta ORDERS_DB_RUNTIME_PASSWORD}
+    command: ["python", "-m", "app.db.init_db"]
+    depends_on:
+      orders-db:
+        condition: service_healthy
+    networks: [orders-db]
+
+  users:
+    <<: *users-image
+    environment: *users-env
+    ports:
+      - "127.0.0.1:${USERS_HTTP_PORT:-3001}:3001"
+    depends_on:
+      users-init:
+        condition: service_completed_successfully
+    networks: [api, users-db]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/api/v1/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  products:
+    build: ./EXAMEN/product-service-fast-api
+    environment:
+      DB_HOST: products-db
+      DB_PORT: "5432"
+      DB_NAME: product_db
+      DB_USER: products_owner
+      DB_PASSWORD: ${PRODUCTS_DB_PASSWORD:?Falta PRODUCTS_DB_PASSWORD}
+      ENABLE_SEED: "false"
+      USER_SERVICE_URL: http://users:3001
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:?Falta INTERNAL_SERVICE_TOKEN}
+    ports:
+      - "127.0.0.1:${PRODUCTS_HTTP_PORT:-8000}:8000"
+    depends_on:
+      products-db:
+        condition: service_healthy
+      users:
+        condition: service_healthy
+    networks: [api, products-db]
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=2).close()"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  orders:
+    <<: *orders-image
+    environment:
+      <<: *orders-env
+      DB_USER: orders_app
+      DB_PASSWORD: ${ORDERS_DB_RUNTIME_PASSWORD:?Falta ORDERS_DB_RUNTIME_PASSWORD}
+    ports:
+      - "127.0.0.1:${ORDERS_HTTP_PORT:-8001}:8001"
+    depends_on:
+      orders-init:
+        condition: service_completed_successfully
+      products:
+        condition: service_healthy
+    networks: [api, orders-db]
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8001/health', timeout=2).close()"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  orders-seed:
+    <<: *orders-image
+    profiles: [demo]
+    command: ["python", "-m", "app.db.seed"]
+    environment:
+      USER_SERVICE_URL: http://users:3001
+      PRODUCT_SERVICE_URL: http://products:8000
+      ORDER_SERVICE_URL: http://orders:8001
+      DEMO_ORDER_PASSWORD: ${DEMO_ORDER_PASSWORD:-ClaveSegura2026!}
+    depends_on:
+      orders:
+        condition: service_healthy
+    networks: [api]
+
+volumes:
+  users-data:
+  products-data:
+  orders-data:
+
+networks:
+  api:
+  users-db:
+    internal: true
+  products-db:
+    internal: true
+  orders-db:
+    internal: true
