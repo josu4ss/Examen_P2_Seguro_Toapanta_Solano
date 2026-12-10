@@ -2,6 +2,11 @@
 
 Repositorio académico del NRC 36900. El taller integra Usuarios con NestJS, Productos con FastAPI y Órdenes con FastAPI. Cada servicio administra su propia base PostgreSQL.
 
+## Integrantes y aportes
+
+- **Josue Vital Solano Sánchez** ([@josu4ss](https://github.com/josu4ss)). Incorporó los servicios de Usuarios y Productos, sus datos de demostración y sus Dockerfiles. También incorporó la actualización de `cross-spawn` y la activación opcional de Swagger en Usuarios.
+- **Alexander Jhosue Toapanta Jama** ([@AlexanderToapanta](https://github.com/AlexanderToapanta)). Incorporó el servicio de Órdenes con permisos mínimos y su seed de demostración, la configuración de Docker Compose y la matriz STRIDE con las pruebas de integración y sus evidencias.
+
 ## Evaluación conjunta de Órdenes
 
 - [Guía de configuración, arranque y pruebas del taller](EXAMEN/README.md)
