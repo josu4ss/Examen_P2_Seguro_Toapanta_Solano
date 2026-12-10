@@ -15,6 +15,8 @@ async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
   const config = app.get(ConfigService);
   const nodeEnv = config.get<string>('NODE_ENV');
+  const swaggerEnabled =
+    nodeEnv !== 'production' || config.get<string>('ENABLE_SWAGGER') === 'true';
 
   /*
    * Encabezados HTTP de seguridad.
@@ -83,9 +85,9 @@ async function bootstrap() {
   });
 
   /*
-   * Swagger solo en desarrollo.
+   * Swagger se activa en desarrollo o mediante una opción explícita.
    */
-  if (nodeEnv !== 'production') {
+  if (swaggerEnabled) {
     const swaggerConfig = new DocumentBuilder()
       .setTitle('User Service')
       .setDescription('Microservicio de usuarios y roles')
@@ -101,7 +103,7 @@ async function bootstrap() {
   const port = config.get<number>('PORT') ?? 3001;
   await app.listen(port);
   console.log(`User Service: http://localhost:${port}/api/v1`);
-  if (nodeEnv !== 'production') {
+  if (swaggerEnabled) {
     console.log(`Swagger: http://localhost:${port}/docs`);
     console.log(`Login: http://localhost:${port}/api/v1/auth/login`);
     console.log(`Health: http://localhost:${port}/api/v1/health`);

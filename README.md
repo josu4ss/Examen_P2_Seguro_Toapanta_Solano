@@ -36,6 +36,8 @@ El último comando autentica a `mgomez` y `lcastro`, busca los SKU de demostraci
 | Productos | [8000/docs](http://127.0.0.1:8000/docs) | `GET /health` |
 | Órdenes | [8001/docs](http://127.0.0.1:8001/docs) | `GET /health` |
 
+Para habilitar Swagger de Usuarios, configura `USERS_ENABLE_SWAGGER=true` en `.env` y ejecuta `docker compose up -d --build --no-deps users` desde la raíz. La API de Usuarios se publica en localhost en esta configuración.
+
 Inicia sesión en Usuarios con `mgomez` y la clave de demostración `ClaveSegura2026!`. Con el token Bearer, `GET /api/v1/products/` devuelve el catálogo y `GET /api/v1/orders/` lista las órdenes de ese cliente. Mira la [guía del taller](EXAMEN/README.md#pedidos) para la solicitud de creación y los estados esperados.
 
 ## Verificar el entorno

@@ -5,6 +5,8 @@ export const envSchema = z.object({
     .enum(['development', 'test', 'production'])
     .default('development'),
 
+  ENABLE_SWAGGER: z.enum(['true', 'false']).default('false'),
+
   PORT: z.coerce.number().int().min(1).max(65535).default(3001),
 
   CORS_ORIGINS: z.string().default('http://localhost:3000'),

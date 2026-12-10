@@ -89,7 +89,9 @@ services:
 
   users:
     <<: *users-image
-    environment: *users-env
+    environment:
+      <<: *users-env
+      ENABLE_SWAGGER: "${USERS_ENABLE_SWAGGER:-false}"
     ports:
       - "127.0.0.1:${USERS_HTTP_PORT:-3001}:3001"
     depends_on:
